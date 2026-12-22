@@ -88,6 +88,11 @@ export class Timeline {
     return this;
   }
 
+  /** Every caption, in order: [start, name] (a bridge between acts has no name). */
+  get momentos(): [number, string][] {
+    return this.captions.map((c) => [c.from, c.name || 'puente']);
+  }
+
   captionAt(p: number): Caption | null {
     return this.captions.find((c) => p >= c.from && p <= c.to) ?? null;
   }

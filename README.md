@@ -40,7 +40,7 @@
 - One voice in the second person and one protagonist, a point of teal light: you. Each act ends on the image the next one begins from, so the journey never cuts.
 - Everything is points: the Earth comes from the series' shared library of bodies (Solar System Scope, CC BY 4.0), and the branching lives, bubble universes, worlds of bits and the Mandelbrot set are points too. The black hole is ray traced.
 - Most of it is hypothesis, not observation, and the piece says so: Tegmark's double, Everett's many worlds, eternal inflation and the string landscape, universes born in black holes (Smolin, Popławski), the block universe, Bostrom's simulation argument, Boltzmann brains.
-- In Spanish for now. Key: `A` autoplay. The studies behind each act are in `estudios/`.
+- In Spanish for now. Keys: `A` autoplay, `S` sound (made in the browser, off at the start). The studies behind each act are in `estudios/`.
 - TypeScript, Three.js and Vite, no framework. `npm install`, `npm run dev`; pushing to `main` deploys to GitHub Pages.
 
 </details>

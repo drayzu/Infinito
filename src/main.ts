@@ -19,6 +19,7 @@ import { boltzmann } from '../estudios/boltzmann';
 import { fractal } from '../estudios/fractal';
 import { final } from '../estudios/final';
 import { crearMarco } from './marco/marco';
+import { crearSonido } from './sonido';
 
 /**
  * Infinito, phase 1: the journey. One scroll through the ways Diego chose in phase 0, in the order of
@@ -158,7 +159,14 @@ addEventListener('scroll', () => (target = clamp(scrollY / PX_PER_BEAT, 0, TOTAL
 addEventListener('wheel', () => (autoplay = false), { passive: true });
 // A tap on the frame's buttons is not a scroll (or tapping ▷ could never pause).
 addEventListener('touchstart', (ev) => !(ev.target as Element | null)?.closest?.('.marco-barra, .marco-fin, .marco-mapa') && (autoplay = false), { passive: true });
-// The series' frame: its buttons and keys (A; the plate, the sound and English come later).
+const sonido = crearSonido();
+/** The scene the sound plays at beat b: the act's last moment that has begun. */
+function escenaEn(b: number) {
+  const { t, p } = enTramo(b);
+  const m = t.inst?.tl.momentos.filter(([desde]) => desde <= p).at(-1);
+  return m ? `${t.escena.id}:${m[1]}` : null;
+}
+// The series' frame: its buttons and keys (A, S; the plate and English come later).
 const marco = crearMarco({
   obra: 'infinito',
   acciones: {
@@ -169,6 +177,7 @@ const marco = crearMarco({
       }
       autoplay = !autoplay;
     },
+    sonido: () => sonido.toggle(),
   },
 });
 const mouse = new THREE.Vector2();
@@ -386,7 +395,9 @@ function frame(now: number) {
     target = next;
     if (next >= TOTAL) autoplay = false;
   }
+  const antes = P;
   P = frozen ?? damp(P, target, 4.2, dt);
+  if (sonido.on) sonido.update({ escena: escenaEn(P), ritmo: dt > 0 ? (P - antes) / dt : 0, salto: Math.abs(P - antes) > 2, tiempo: now / 1000 });
   if (porCalentar.length) {
     for (let k = 0; k < 3 && porCalentar.length; k++) step(now, dt, porCalentar.shift()!);
     if (!porCalentar.length) calentarListo();
@@ -459,6 +470,18 @@ const api = {
     return TOTAL;
   },
   tramos: () => tramos.map((t) => [t.escena.id, t.estilo + 1, +t.inicio.toFixed(2), +t.largo.toFixed(2)]),
+  /** Every moment of the journey: [beat, act, name]. */
+  momentos: () => tramos.flatMap((t) => t.inst!.tl.momentos.map(([b, n]) => [+(t.inicio + b).toFixed(2), t.escena.id, n])),
+  /** The moments the sound's score has no scene for. */
+  sinEscena: () => api.momentos().map(([, a, n]) => `${a}:${n}`).filter((n) => !sonido.tiene(n)),
+  /** The sound of a stretch at autoplay's pace, rendered offline into capturas/sonido/<nombre>.wav. */
+  async sonar(desde = 0, hasta = TOTAL, nombre = 'viaje') {
+    const fps = 15;
+    const cuadros = [];
+    for (let b = desde, k = 0; b < hasta; b += 0.45 / fps, k++) cuadros.push({ escena: escenaEn(b), ritmo: 0.45, salto: false, tiempo: k / fps });
+    await fetch(`/__guardar?f=capturas/sonido/${nombre}.wav`, { method: 'POST', body: await sonido.renderizar(cuadros, fps) });
+    return { segundos: cuadros.length / fps, escenas: [...new Set(cuadros.map((c) => c.escena))].length };
+  },
   async listo() {
     await Promise.all(tramos.map((t) => t.inst?.listo));
     await calentado;

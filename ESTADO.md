@@ -135,10 +135,13 @@ Son unos 167 beats; con **A**, unos 6 minutos.
 - **Entre actos hay un fundido a negro de medio beat**, provisional hasta que existan los puentes.
 - **Capturas:** `node tools/hojas.mjs viaje 0 48` escribe `docs/viaje/viaje.jpg`.
 
+**El sonido (22 de diciembre de 2026, asistente; Diego lo delegó).** Tecla `S`; empieza apagado. Una frase de cuatro notas (la, re, fa sostenido, mi) eres tú, y cada acto le hace lo que te hace a ti: el doble la repite desde el otro lado, las ramas la bifurcan, otras leyes no logran tocarla, el agujero negro la hace caer, el bloque la suena toda a la vez, la simulación la copia, el holograma la da vuelta, el azar la arma una vez, el fractal la mete dentro de sí misma. «Nada» es silencio. Solo al final, en «Uno mira», la frase llega a reposo.
+- La partitura está en `src/sonido.ts` (una escena por momento) y el motor en `src/horizontes/sonido` (copia de `horizontes-sonido`). Con `?debug`, `viaje.sinEscena()` lista lo que no tiene escena y `viaje.sonar(desde, hasta, nombre)` graba en `capturas/sonido`.
+
 **Lo que falta en el viaje:**
 - **Puentes entre actos.** Por ejemplo, la Tierra de tu doble se vuelve el hilo de tu primera rama.
 - **El ritmo de Destino** (`ritmo.ts`: autoplay a velocidad de lectura, nada brusco a mano).
-- **La lámina (I), el sonido (S), el idioma (L) y el modo liviano en el celular.**
+- **La lámina (I), el idioma (L) y el modo liviano en el celular.**
 - **Verificar cada cifra** antes de fijar los textos.
 - **Acortar el holograma.**
 - **Montar los actos de a poco**: hoy se montan todos al cargar para medir sus largos.
