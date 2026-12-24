@@ -1,5 +1,19 @@
 # Infinito · estado
 
+## El remake (rama `remake`, 23 y 24 de diciembre de 2026)
+
+**Rehecha y probada; Diego la vio y le gustó. Falta su sí para publicar.** La publicada es `682a51a`. La idea y las reglas están en `GUION-remake.md`; el antes y el ahora, en `docs/remake/antes-y-ahora.jpg`.
+
+- **La idea:** la obra te quita una por una las cosas de las que estás seguro, hasta que queda la única que no se puede quitar: alguien está mirando.
+- **Dura** 414 tiempos, unos once minutos y medio con `A` (la publicada, unos ocho).
+- **Cómo está hecha:** el motor de Destino (`src/motor/`), un solo enjambre que toma cada forma. `src/guion.ts`: tramos y cámaras. `src/formas/`: las formas. `src/pagina.ts`: la página como material (los instantes ya vistos, las celdas y la página dentro de la página). `src/ramas.ts`: las bifurcaciones que eliges. `src/textos.ts`, `src/laminas.ts` y `src/sonido.ts`: español e inglés. Los estudios de antes se borraron; quedan en el historial.
+- **Pruebas:** `node tools/pruebas.mjs barrido:1/3`, `saltos:1/3`, `scroll`, `mano` y `ritmo` (esta última sola).
+- **README (24 dic):** la portada es una caída sin fin de 11,4 segundos: una burbuja, sus galaxias, un agujero negro, el universo que nace adentro, la Tierra, tu luz, y dentro de ella otra vez las burbujas. Seis tarjetas de seis segundos, en el orden de los actos, cada una con la pregunta de su acto. El acto IV (el agujero negro) no tiene tarjeta porque es la portada, y el final no se muestra, como pidió Diego. Se hace con `node tools/readme.mjs cover double lives laws time page mind` (con `--borrador` se ve rápido y en chico); se detiene si un texto pasa de tres líneas.
+
+---
+
+*Desde aquí, la versión publicada.*
+
 ## Decisiones
 
 - **26 oct 2026 (Diego).** La obra trata de la realidad, no de la matemática, y debe ser la obra «mindfuck» de la serie. Su formato es el de las otras: un viaje con scroll de unos 10 minutos, teclas A/S/I/L y la lámina opcional, sin modo explorar ni estaciones.
@@ -98,7 +112,7 @@ Diego, sobre el paso del II al III: «estas transiciones hacen parecer que fuera
 ## El viaje según el guion (28 de octubre de 2026, noche)
 
 Todos los actos tienen ya su modo viaje (`montar(stage, estilo, true)`). El viaje no tiene portada ni fundidos, y dura unos 208 beats (~8 min con A):
-- **Apertura + I** (`tudoble.ts`): el punto en lo negro; Santiago al atardecer y el título; lo observable con la Tierra al centro; las regiones como la nuestra; tu doble. Termina con el punto del doble solo en lo negro.
+- **Apertura + I** (`tudoble.ts`): el punto en lo negro; una ciudad al atardecer y el título; lo observable con la Tierra al centro; las regiones como la nuestra; tu doble. Termina con el punto del doble solo en lo negro.
 - **II** (ramas 4): empieza en ese punto y termina con el árbol en su burbuja, como una bola de luz.
 - **III** (leyes 1): empieza en la nuestra, vista de lejos. Recorre la niebla, los agujeros negros y la breve; sale lejos («casi ninguna») y vuelve a la nuestra. Termina en un nudo brillante, con el resto en negro.
 - **IV** (agujero 1): cae en el agujero, rebota y nace un universo. Termina en una de sus estrellas, una luz al centro.

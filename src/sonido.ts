@@ -213,4 +213,47 @@ const ESCENAS: Record<string, Escena> = {
   'final:Todo, desde aquí': { capas: { cuerdas: ['D3 A3 F#4', 0.5], calido: ['D3 A3 F#4', 0.46, 2900], brillo: ['A5 D6', 0.32] }, tu: true, campana: 'D5', fundido: 5 },
 };
 
-export const crearSonido = () => crear(CFG, ESCENAS, { nivel: 1.1 });
+
+// ---- The remake's own scenes.
+Object.assign(ESCENAS, {
+  // Each thing you take for granted gives its note; the four of them are the phrase.
+  'certezas': { capas: { calido: ['D3 A3', 0.3, 1500] }, tu: true, llegada: YO.split(' ').map((nota, i): Toque => ({ instr: 'piano-suave', nota, nivel: 0.15, envio: 0.85, seco: 0.45, pan: i % 2 ? 0.5 : -0.5, tras: 1.4 + i * 2.66 })), fundido: 4 },
+  'título': { capas: { calido: ['D3 A3 E4', 0.42, 2400], cuerdas: ['D3 A3', 0.36], brillo: ['A5', 0.25] }, tu: true, campana: 'A4', fundido: 4 },
+  // It stops copying: only your half of the phrase is left, and then nothing answers.
+  'no te sigue': { capas: { calido: ['B2 F#3', 0.18, 900] }, tu: true, llegada: frase(YO, { pan: -0.75, nivel: 0.13, tras: 1.6, paso: 0.9 }), fundido: 2 },
+  'se mueve solo': { capas: { calido: ['B2 F#3', 0.22, 1000], vidrio: ['E5', 0.14] }, llegada: frase('E5 F#5 D5 A4', { pan: 0.75, nivel: 0.14, tras: 0.8 }), fundido: 3 },
+  // Something you were sure of goes out: its note, falling away.
+  'se apaga': { capas: { calido: ['D3 A3', 0.2, 1000] }, tu: true, llegada: [soplo(0.12), ...frase('A4 F#4 D4', { nivel: 0.1, tras: 0.6, paso: 0.5 })], fundido: 3 },
+  // At each fork the phrase goes on two ways.
+  'cruces': { capas: { calido: ['G3 D4', 0.38, 2100], cuerdas: ['G3 D4', 0.34], enjambre: ['', 0.25] }, tu: true, lluvia: [gotas('A4 D5 F#5 E5', 0.36, 0.05, true), gotas('A4 D5 B4 A4', 0.36, 0.045, true)], fundido: 4 },
+  'casi nada': { capas: { calido: ['D3', 0.1, 500] }, tu: true, fundido: 3 },
+  // The instants, backwards, to the first one.
+  'hacia atrás': { capas: { vidrio: ['A4 D5 F#5 E5', 0.45], cuerdas: ['D3 A3 F#4', 0.4], brillo: ['A5', 0.2] }, lluvia: vibra('E5 F#5 D5 A4', 1.1, 0.04, true), fundido: 5 },
+  'el primero': { capas: { calido: ['D3 A3', 0.24, 1200] }, tu: true, llegada: frase(YO, { nivel: 0.16, paso: 0.95 }), fundido: 5 },
+  // The series' one note, alone: every piece ends on it and the next one starts with it.
+  'la': { capas: { vidrio: ['A4', 0.42], calido: ['A3', 0.16, 1100] }, fundido: 4 },
+  'al final': { capas: { calido: ['D3 A3', 0.2, 1000] }, tu: true, fundido: 6 },
+} satisfies Record<string, Escena>);
+
+/** The score: from which beat, and what sounds. */
+const PARTITURA: [desde: number, escena: string][] = [
+  [0, 'doble:Aquí'], [7.4, 'doble:Lo único seguro'], [14.2, 'certezas'], [26.4, 'título'],
+  [31.4, 'doble:Lejos'], [42, 'doble:El horizonte'], [52, 'doble:Otras como esta'], [59, 'doble:Las maneras'],
+  [65.4, 'doble:Tu doble'], [73, 'doble:puente'], [78.2, 'no te sigue'], [82.2, 'se mueve solo'], [88.8, 'se apaga'],
+  [92.6, 'ramas:Un hilo'], [99.8, 'ramas:El universo no elige'], [106.4, 'cruces'], [124.4, 'ramas:Todas tus vidas'], [131.2, 'ramas:Mirar atrás'], [136.4, 'se apaga'],
+  [140, 'leyes:Una burbuja'], [149.6, 'leyes:Otra receta'], [158, 'leyes:Demasiada gravedad'], [165.4, 'leyes:Breve'], [172, 'leyes:Casi ninguna'], [180.4, 'leyes:Por eso aquí'], [187, 'leyes:puente'],
+  [190.6, 'agujero:Un agujero negro'], [201.6, 'agujero:Adentro'], [208.6, 'casi nada'], [213, 'agujero:Otro comienzo'], [221, 'agujero:Quizá el nuestro'], [227.4, 'agujero:puente'],
+  [232, 'bloque:Ahora'], [239.6, 'bloque:Una dirección'], [248.4, 'bloque:El bloque'], [255, 'hacia atrás'], [264.6, 'el primero'], [271.6, 'se apaga'],
+  [275, 'simulacion:Reglas'], [285.4, 'simulacion:Copiar un mundo'], [293, 'simulacion:Muñecas'], [303.4, 'real:El final frío'], [311, 'real:Un cerebro de la nada'], [317.4, 'real:¿Cómo sabes?'], [323.8, 'se apaga'],
+  [327, 'fractal:Una regla'], [334.4, 'fractal:Sin fondo'], [342.6, 'al final'], [345.4, 'final:Nada'],
+  [361, 'final:¿Por qué algo?'], [372.4, 'final:Los que miran'], [383, 'final:El universo mirándose'], [389.4, 'al final'], [394, 'final:Uno mira'], [404.6, 'final:Todo, desde aquí'], [411, 'la'],
+];
+/** The scene at beat P. */
+export function escenaEn(P: number) {
+  let n = PARTITURA[0][1];
+  for (const [d, m] of PARTITURA) { if (d > P) break; n = m; }
+  return n;
+}
+/** Names in the score with no scene: there must be none (tools/pruebas.mjs). */
+export const sinEscena = () => PARTITURA.filter(([, n]) => !(n in ESCENAS)).map(([, n]) => n);
+export const sonido = crear(CFG, ESCENAS, { nivel: 1.1 });

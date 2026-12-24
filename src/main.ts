@@ -2,508 +2,465 @@ import '@fontsource/instrument-serif/400.css';
 import '@fontsource/instrument-serif/400-italic.css';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
-import '../estudios/style.css';
+import './style.css';
 import * as THREE from 'three';
-import { clamp, damp } from './engine/math';
-import { FONDOS } from './engine/pantalla';
-import { createStage, type Stage } from '../estudios/stage';
-import { cuenta, escalera, FONT, ink, VIOLETA } from '../estudios/placa';
-import type { Ancla, Escena, Frame, Instancia } from '../estudios/tipos';
-import { tuDoble } from '../estudios/tudoble';
-import { ramas } from '../estudios/ramas';
-import { leyes } from '../estudios/leyes';
-import { agujero } from '../estudios/agujero';
-import { bloque } from '../estudios/bloque';
-import { simulacion } from '../estudios/simulacion';
-import { boltzmann } from '../estudios/boltzmann';
-import { fractal } from '../estudios/fractal';
-import { final } from '../estudios/final';
+import { clamp, damp, smoothstep as ss } from './engine/math';
+import { crearAgujero } from './engine/agujero';
+import { crearEscenario } from './motor/escenario';
+import { crearEnjambre, type Par } from './motor/enjambre';
+import { crearCielo, crearLuces, type Cielo, type Luz } from './motor/luces';
+import { hornear } from './motor/horno';
+import { agujeroEn, CRUCE_N, DECIDE, donde, elegidasEn, FIN, INSTANTES, munecas, nada, pasillo, PASILLO, TRAMOS, vista, VIVO, type Tramo } from './guion';
+import { camino, comoBits, segmentos, sembrar } from './ramas';
+import { SDF_CEREBRO } from './formas/cerebro';
+import { crearPagina } from './pagina';
+import { dibujar, FONT, ink, lamina, titulo, type Mundo } from './placa';
+import { ROTULOS, type Lang } from './textos';
+import { LAMINAS } from './laminas';
 import { crearMarco } from './marco/marco';
-import { crearSonido } from './sonido';
+import { sonido, escenaEn, sinEscena } from './sonido';
+import mapaTierra from './texturas/2k_earth_daymap.jpg';
+import mapaNubes from './texturas/2k_earth_clouds.jpg';
 
 /**
- * Infinito, phase 1: the journey. One scroll through the ways Diego chose in phase 0, in the order of
- * the acts. Each act builds into its own group (a little before it is reached) and owns the camera
- * while it is on; between acts the film dips through black for a beat (the bridges come later).
- * The clock and the ladder are the studies' plate.
+ * Infinito: one light that multiplies. One scroll, one swarm, no cuts. (GUION-remake.md.)
  *
- * The relay between two acts (GUION.md's bridges): for the first RELEVO beats of an act, the act
- * before it is still drawn, its world placed so that its `salida` lands on this act's `entrada`
- * (same place, same size). The camera starts exactly where the last act left it and slides into
- * this act's own way; the last act's light fades as this one's comes up. So nothing cuts: the tree
- * dissolves inside the bubble while our universe's web grows in the same place.
+ * What is the visitor's: their hand (you, and the one that copies you), the way they take at each
+ * fork, and the frames they have already seen, kept in memory for the corridor of instants. Nothing
+ * of it is sent anywhere, and only one thing is kept in this browser: at the end, the other branch of
+ * your tree, for the last piece of the series (`llevar`). Without a hand (▷, a phone, the keyboard) the light wanders on its own.
  *
- * URL: ?p=beat (start there) &ver=beat (freeze) &cap=1600x900 (render at that size) &debug (leaves
- * `viaje` in the console: `viaje.hoja('docs/viaje/x.jpg', beats, cols, width)`).
+ * URL: ?lang=en ?p=beat (start there) &ver=beat (freeze) &cap=1600x900 (render at that size)
+ * &n=points &beat (say where we are) &debug (leaves `viaje` in the console).
  */
 
-const ACTOS: [Escena, number][] = [
-  [tuDoble, 0],
-  [ramas, 3],
-  [leyes, 0],
-  [agujero, 0],
-  [bloque, 2],
-  [simulacion, 3],
-  [boltzmann, 1], // the hologram, closing the simulation
-  [boltzmann, 0], // the Boltzmann brain
-  [fractal, 0],
-  [final, 3],
-];
-/** Beats before the first act (the title is inside act I now). */
-const PORTADA = 0;
-/** Beats of black between two acts: none, the acts hand over through a shared image (GUION.md). */
-const FUNDIDO = 0;
-const PX_PER_BEAT = 520;
-
 const params = new URLSearchParams(location.search);
-const capMatch = /^(\d+)x(\d+)$/.exec(params.get('cap') ?? '');
-const fixed = capMatch ? { w: Number(capMatch[1]), h: Number(capMatch[2]) } : null;
-if (fixed) document.body.classList.add('is-cap');
+const num = (k: string, d: number) => { const v = Number(params.get(k)); return params.has(k) && Number.isFinite(v) ? v : d; };
+const capM = /^(\d+)x(\d+)$/.exec(params.get('cap') ?? '');
+const fijo = capM ? { w: +capM[1], h: +capM[2] } : null;
+if (fijo) document.body.classList.add('is-cap');
+const lang: Lang = params.get('lang') === 'en' ? 'en' : 'es';
+document.documentElement.lang = lang;
+const tactil = matchMedia('(pointer: coarse)').matches;
+const calma = matchMedia('(prefers-reduced-motion: reduce)');
 
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
 const plate = document.querySelector<HTMLCanvasElement>('#placa')!;
 const g = plate.getContext('2d')!;
-const stage = createStage(canvas, fixed);
-const spacer = document.querySelector<HTMLElement>('#spacer')!;
 
-// ---------------------------------------------------------------- the acts
+const escenario = (() => {
+  try {
+    return crearEscenario(canvas, fijo, tactil ? 1.4 : 1.5);
+  } catch {
+    const p = document.createElement('p');
+    p.className = 'sin-gl';
+    p.textContent = lang === 'es' ? 'Esta obra necesita WebGL 2, y este navegador no lo tiene encendido.' : 'This piece needs WebGL 2, and this browser does not have it on.';
+    document.body.append(p);
+    throw new Error('no webgl2');
+  }
+})();
+const { renderer, scene, camera } = escenario;
+renderer.getContext().getExtension('EXT_color_buffer_float');
 
-interface Tramo {
-  escena: Escena;
-  estilo: number;
-  inicio: number;
-  largo: number;
-  grupo: THREE.Group;
-  inst: Instancia | null;
-  /** The film settings the act chose when it was built (re-applied when it comes on). */
-  film: { strength: number; radius: number; threshold: number; exposure: number } | null;
+// ---------------------------------------------------------------- the swarm and what it needs
+
+const LLENO = 1 << 20;
+let tuLuz = [0.5, 0.5];
+const cuantos = Math.round(num('n', tactil ? 360000 : LLENO));
+const enjambre = crearEnjambre(cuantos);
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const faltan = new Set<string>();
+const fijos: Record<string, THREE.IUniform> = {
+  tCerP: { value: null }, tCerN: { value: null }, tTierra: { value: null }, tNubes: { value: null },
+  uYo: { value: VIVO.yo }, uEl: { value: VIVO.el }, uCamino: { value: 0 }, uElegidas: { value: 0 },
+};
+{
+  const carga = new THREE.TextureLoader();
+  const tex = (u: string) => { faltan.add(u); const t = carga.load(u, () => faltan.delete(u), undefined, () => faltan.delete(u)); t.wrapS = THREE.RepeatWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; };
+  fijos.tTierra.value = tex(mapaTierra);
+  fijos.tNubes.value = tex(mapaNubes);
 }
+for (const t of TRAMOS) t.forma.uniforms = fijos;
+/** pares[i]: from stretch i − 1 to stretch i. */
+const pares: (Par | null)[] = TRAMOS.map((t, i) => (i ? enjambre.par(TRAMOS[i - 1].forma, t.forma, t.paso) : null));
+const cielo = crearCielo();
+const luces = crearLuces();
+const hoyo = crearAgujero();
+hoyo.mesh.renderOrder = -5;
+hoyo.u.uDiskIn.value = 3; hoyo.u.uDiskOut.value = 13; hoyo.u.uDiskT.value = 4300; hoyo.u.uSpin.value = 0.5; hoyo.u.uBand.value = 0.7;
+scene.add(cielo.malla, hoyo.mesh, enjambre.grupo, luces.malla);
+const pagina = crearPagina(renderer, INSTANTES.length, PASILLO.alto);
+/** With fewer points each gives more light. */
+let vivos = cuantos;
+const ajustarGana = () => { enjambre.grupo.children.forEach((p) => (p as THREE.Points).geometry.setDrawRange(0, vivos)); enjambre.u.uGana.value = (LLENO / vivos) ** 0.9; };
+ajustarGana();
 
-/** An act builds into its own group: a stage whose root is that group. */
-function montar(t: Tramo) {
-  if (t.inst) return t.inst;
-  const s = Object.create(stage, { root: { value: t.grupo } }) as Stage;
-  stage.reset();
-  t.inst = t.escena.montar(s, t.estilo, true);
-  t.film = { strength: stage.bloom.strength, radius: stage.bloom.radius, threshold: stage.bloom.threshold, exposure: stage.renderer.toneMappingExposure };
-  t.grupo.visible = false;
-  return t.inst;
-}
-
-// The length of each act comes from its own timeline: build them all once to measure (cheap enough
-// for now; the heavy ones load their maps in the background).
-const tramos: Tramo[] = [];
-let cursor = PORTADA;
-for (const [escena, estilo] of ACTOS) {
-  const grupo = new THREE.Group();
-  stage.root.add(grupo);
-  const t: Tramo = { escena, estilo, inicio: cursor, largo: 0, grupo, inst: null, film: null };
-  montar(t);
-  t.largo = t.inst!.tl.length;
-  cursor += t.largo + FUNDIDO;
-  tramos.push(t);
-}
-const TOTAL = cursor;
-spacer.style.height = `${TOTAL * PX_PER_BEAT + innerHeight}px`;
-
-// Every act's shaders compile once, at the start: otherwise the first frame of each act compiles
-// them and the page stalls right at the change of act. Hidden things are shown for it (three only
-// compiles what is visible), then put back.
-async function precompilar() {
-  await Promise.all(tramos.map((t) => t.inst?.listo));
-  const ocultos: THREE.Object3D[] = [];
-  stage.scene.traverse((o) => {
-    if (!o.visible) {
-      ocultos.push(o);
-      o.visible = true;
-    }
-  });
-  // Into a target like the film's (half float): the programs three builds for an off-screen target
-  // differ from those for the canvas (no tone mapping, linear output), and the film draws off screen.
-  // One draw of everything afterwards also uploads every point cloud to the GPU now, not mid-journey.
-  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
-  const antes = stage.renderer.getRenderTarget();
-  stage.renderer.setRenderTarget(rt);
-  await stage.renderer.compileAsync(stage.scene, stage.camera);
-  stage.renderer.render(stage.scene, stage.camera);
-  stage.renderer.setRenderTarget(antes);
+/** Every solid baked and every program compiled at the start: the journey never waits for one. */
+let compilado = false;
+const listo = (async () => {
+  const horno = hornear(renderer, SDF_CEREBRO, [V(-0.9, -1.0, -1.1), V(0.9, 0.85, 1.1)], 1024).then((h) => { fijos.tCerP.value = h.pos; fijos.tCerN.value = h.nor; });
+  for (const p of pares) if (p) p.pts.visible = true;
+  hoyo.mesh.visible = true;
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+  renderer.setRenderTarget(rt);
+  const lista = renderer.compileAsync(scene, camera);
+  renderer.setRenderTarget(null);
+  for (const p of pares) if (p) p.pts.visible = false;
+  hoyo.mesh.visible = false;
+  pagina.compilar();
+  await Promise.all([lista, horno]);
+  while (faltan.size) await new Promise((r) => setTimeout(r, 40));
   rt.dispose();
-  for (const o of ocultos) o.visible = false;
-}
-const calentado = precompilar();
-// Then every part of every act draws once, unseen: a few beats each frame, each frame ending with the
-// real one, so only the real one reaches the screen. The first draw of some things (a body close up,
-// a patch of finer points) stalls a frame; better while the opening's point is on than mid-journey.
-const porCalentar: number[] = [];
-let calentarListo: () => void = () => {};
-const calentadoTodo = new Promise<void>((r) => (calentarListo = r));
-void calentado.then(() => {
-  for (let b = 0; b < TOTAL; b += 0.5) porCalentar.push(b);
-});
-
-/** The act on at beat P, and the beat inside it. */
-function enTramo(P: number) {
-  let t = tramos[0];
-  for (const x of tramos) if (P >= x.inicio - FUNDIDO / 2) t = x;
-  return { t, p: clamp(P - t.inicio, 0, t.largo) };
-}
+  // (Asked for by name: the plate is a canvas, and a canvas does not wait for a letter it has never used.)
+  await Promise.all(['40px "Instrument Serif"', 'italic 40px "Instrument Serif"', '500 16px "Geist Variable"', '500 11px "Geist Mono Variable"'].map((f) => document.fonts.load(f, 'aé¿·')));
+  compilado = true;
+})();
 
 // ---------------------------------------------------------------- scroll and autoplay
 
-let P = clamp(Number(params.get('p') ?? 0), 0, TOTAL);
-let target = P;
-let autoplay = false;
-const frozen: number | null = params.has('ver') ? Number(params.get('ver')) : null;
-scrollTo(0, P * PX_PER_BEAT);
-addEventListener('scroll', () => (target = clamp(scrollY / PX_PER_BEAT, 0, TOTAL)));
-addEventListener('wheel', () => (autoplay = false), { passive: true });
-// A tap on the frame's buttons is not a scroll (or tapping ▷ could never pause).
-addEventListener('touchstart', (ev) => !(ev.target as Element | null)?.closest?.('.marco-barra, .marco-fin, .marco-mapa') && (autoplay = false), { passive: true });
-const sonido = crearSonido();
-/** The scene the sound plays at beat b: the act's last moment that has begun. */
-function escenaEn(b: number) {
-  const { t, p } = enTramo(b);
-  const m = t.inst?.tl.momentos.filter(([desde]) => desde <= p).at(-1);
-  return m ? `${t.escena.id}:${m[1]}` : null;
-}
-// The series' frame: its buttons and keys (A, S; the plate and English come later).
+const PX = 420;
+/** Beats a second with ▷. */
+const RITMO = 0.6;
+const spacer = document.querySelector<HTMLElement>('#spacer')!;
+const largo = () => (spacer.style.height = `${FIN * PX + innerHeight}px`);
+largo();
+addEventListener('resize', largo);
+let P = clamp(num('p', 0), 0, FIN);
+let meta = P;
+let auto = false;
+const quieta: number | null = params.has('ver') ? num('ver', 0) : null;
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+scrollTo(0, P * PX);
+addEventListener('scroll', () => { if (!auto || Math.abs(scrollY / PX - meta) > 0.5) meta = clamp(scrollY / PX, 0, FIN); });
+addEventListener('wheel', () => (auto = false), { passive: true });
+let toque: [number, number] | null = null;
+addEventListener('touchstart', (e) => (toque = [e.touches[0].clientX, e.touches[0].clientY]), { passive: true });
+// Only a drag up or down takes the wheel from ▷; a tap, or a finger moved sideways, is a hand.
+addEventListener('touchmove', (e) => { if (toque && Math.abs(e.touches[0].clientY - toque[1]) > 12) auto = false; }, { passive: true });
+addEventListener('keydown', (e) => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) auto = false; });
+
+let laminaAbierta = params.has('lamina');
+let laminaK = laminaAbierta ? 1 : 0;
 const marco = crearMarco({
   obra: 'infinito',
+  lang,
   acciones: {
-    play: () => {
-      if (!autoplay && target >= TOTAL - 0.05) {
-        scrollTo(0, 0);
-        target = 0;
-      }
-      autoplay = !autoplay;
-    },
+    play: () => { if (!auto && meta >= FIN - 0.05) { scrollTo(0, 0); meta = 0; } auto = !auto; },
+    lamina: () => (laminaAbierta = !laminaAbierta),
     sonido: () => sonido.toggle(),
+    idioma: () => { const q = new URLSearchParams(location.search); q.set('lang', lang === 'es' ? 'en' : 'es'); q.set('p', meta.toFixed(1)); location.search = q.toString(); },
   },
 });
-const mouse = new THREE.Vector2();
-const mouseTarget = new THREE.Vector2();
-addEventListener('pointermove', (ev) => mouseTarget.set((ev.clientX / innerWidth) * 2 - 1, -((ev.clientY / innerHeight) * 2 - 1)));
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-/** Beats at the start of an act during which the last one is still there and the camera slides on. */
-const RELEVO = 1.8;
+// ---------------------------------------------------------------- the visitor
 
-/** Shows `k` of a group's light (the points' uFundido, the black hole's alpha, the backgrounds on or
- * off) and tells its points the world's scale `escala` (their sizes follow it). */
-function fundir(grupo: THREE.Object3D, k: number, escala = 1) {
-  grupo.traverse((o) => {
-    const un = ((o as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms;
-    if (o.renderOrder === -100) o.visible = k > 0.3;
-    if (!un) return;
-    if (un.uEscalaMundo) un.uEscalaMundo.value = escala;
-    if (un.uFundido) un.uFundido.value = k;
-    else if (un.uAlpha) un.uAlpha.value *= k;
-  });
+/** The hand: where it is (−1 … 1), when it last moved, and how much of the light's place is its own. */
+const mano = { x: 0, y: 0, cuando: -1e9, k: 0 };
+const toca = (e: PointerEvent) => { mano.x = (e.clientX / innerWidth) * 2 - 1; mano.y = 1 - (e.clientY / innerHeight) * 2; mano.cuando = performance.now(); };
+addEventListener('pointermove', toca);
+addEventListener('pointerdown', toca);
+// The keys lean it too.
+addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { mano.x = e.key === 'ArrowLeft' ? -0.7 : 0.7; mano.y = 0; mano.cuando = performance.now(); } });
+if (fijo) sembrar([0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]);
+
+/** When the other one stops copying you, when it moves on its own, and when there is one again. */
+const SE_QUIETA = 78.2, SE_MUEVE = 82.2, SE_JUNTAN = 87.6;
+const quietud = new THREE.Vector2();
+let copiaba = true;
+/** Moves what is alive: you, the other one, the way you chose. */
+function vivir(P: number, t: number, dt: number) {
+  const con = !fijo && performance.now() - mano.cuando < 5000 ? 1 : 0;
+  mano.k = damp(mano.k, con, con ? 5 : 1.2, dt);
+  const sx = Math.sin(t * 0.61) * 0.62 + Math.sin(t * 0.23 + 1) * 0.25, sy = Math.sin(t * 0.47 + 0.8) * 0.55;
+  const mx = sx + (mano.x - sx) * mano.k, my = sy + (mano.y - sy) * mano.k;
+  if (fijo) { VIVO.mx = sx; VIVO.my = sy; } else { VIVO.mx = damp(VIVO.mx, mx, 6, dt); VIVO.my = damp(VIVO.my, my, 6, dt); }
+  // You, and the other: a mirror, until it is not.
+  const junta = ss(SE_JUNTAN, SE_JUNTAN + 3, P), yo = VIVO.yo, el = VIVO.el;
+  const x = -1.42 + VIVO.mx * 0.62, y = VIVO.my * 0.95;
+  yo.set(x * (1 - junta), y * (1 - junta), 0, 1);
+  const copia = P < SE_QUIETA;
+  if (!copia && copiaba) quietud.set(fijo ? 1.25 : -x, fijo ? 0.35 : y);
+  copiaba = copia;
+  const solo = ss(SE_MUEVE, SE_MUEVE + 1.6, P);
+  const ex = copia ? -x : quietud.x + (1.35 + 0.34 * Math.sin(t * 0.9) + 0.12 * Math.sin(t * 2.3) - quietud.x) * solo;
+  const ey = copia ? y : quietud.y + (0.62 * Math.sin(t * 0.71 + 2) + 0.2 * Math.cos(t * 1.7) - quietud.y) * solo;
+  el.set(ex * (1 - junta), ey * (1 - junta), 0, 1 - ss(SE_JUNTAN + 1.4, SE_JUNTAN + 3, P));
+  // The way: at each fork, towards the hand. (Going back up undoes it.)
+  const n = Math.min(elegidasEn(P), CRUCE_N);
+  if (P < 140) {
+    let cambia = false;
+    while (camino.length > n) { camino.pop(); cambia = true; }
+    while (camino.length < n) { camino.push(fijo ? [0, 1, 0, 1, 1, 0][camino.length] : mano.k > 0.3 && Math.abs(P - DECIDE[camino.length]) < 2 ? (VIVO.mx > 0 ? 1 : 0) : Math.random() < 0.5 ? 0 : 1); cambia = true; }
+    if (cambia) VIVO.seg = segmentos();
+  } else if (!camino.length) { while (camino.length < CRUCE_N) camino.push(fijo ? [0, 1, 0, 1, 1, 0][camino.length] : Math.random() < 0.5 ? 0 : 1); VIVO.seg = segmentos(); }
 }
+VIVO.seg = segmentos();
 
-/** The matrix that takes act B's world into act A's, so that B's `entrada` lands on A's `salida`. */
-function mapa(a: Ancla, b: Ancla) {
-  const k = a.escala / b.escala;
-  return new THREE.Matrix4()
-    .makeTranslation(a.pos.x, a.pos.y, a.pos.z)
-    .multiply(new THREE.Matrix4().makeScale(k, k, k))
-    .multiply(new THREE.Matrix4().makeTranslation(-b.pos.x, -b.pos.y, -b.pos.z));
-}
-const mapas = new Map<Tramo, { m: THREE.Matrix4; escala: number }>();
+// ---------------------------------------------------------------- one frame
 
-const smooth = (x: number) => x * x * (3 - 2 * x);
-const camA = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), fov: 40 };
-// Scratch values for a relay; the cached world maps keep their own matrices.
-const relayCamera = {
-  v0: new THREE.Vector3(), v1: new THREE.Vector3(),
-  n0: new THREE.Vector3(), n1: new THREE.Vector3(), dir: new THREE.Vector3(),
-  turn: new THREE.Quaternion(), partial: new THREE.Quaternion(),
-  qB: new THREE.Quaternion(), twist: new THREE.Quaternion(), roll: new THREE.Quaternion(),
-};
+const suave = (x: number) => x * x * (3 - 2 * x);
+const mez = (a: number, b: number, k: number) => a + (b - a) * k;
+const mezC = (a: Cielo, b: Cielo, k: number): Cielo => ({ arriba: a.arriba.map((x, i) => mez(x, b.arriba[i], k)) as Cielo['arriba'], abajo: a.abajo.map((x, i) => mez(x, b.abajo[i], k)) as Cielo['abajo'], nube: mez(a.nube, b.nube, k), estrellas: mez(a.estrellas, b.estrellas, k) });
+const FILM: [number, number, number, number] = [0.6, 0.6, 0.14, 1.1];
+const TU: [number, number, number] = [0.42, 1.0, 0.82];
+const cieloR = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(1.1, 0.4, 0.3)));
+const NORMAL = V(-0.24, 0.96, 0.10).normalize();
+let limpia = false;
 
-/** One frame at journey beat `at`, ambient time `now` (ms), step `dt` (s). */
-function step(now: number, dt: number, at: number) {
-  const { camera } = stage;
-  const W = stage.W;
-  const H = stage.H;
-  const { t, p } = enTramo(at);
-  const inst = montar(t);
-  const i = tramos.indexOf(t);
-  const prev = i > 0 ? tramos[i - 1] : null;
-  // The relay is on while this act is young and both acts know where they meet.
-  const enRelevo = !!(prev && p < RELEVO && prev.inst?.salida && inst.entrada);
-  for (const x of tramos) {
-    if (x === t || (enRelevo && x === prev)) continue;
-    if (x.grupo.visible || !x.grupo.matrixAutoUpdate) {
-      x.grupo.visible = false;
-      x.grupo.matrixAutoUpdate = true;
-      x.grupo.matrix.identity();
-      x.grupo.position.set(0, 0, 0);
-      x.grupo.scale.setScalar(1);
-    }
-  }
-  // An act that was the last one in a relay (placed inside the next act's world) and is on again,
-  // because the scroll went back across the change: back to its own place.
-  if (!t.grupo.matrixAutoUpdate) {
-    t.grupo.matrixAutoUpdate = true;
-    t.grupo.matrix.identity();
-    t.grupo.position.set(0, 0, 0);
-    t.grupo.scale.setScalar(1);
-  }
-  t.grupo.visible = true;
-  const time = calm.matches ? 0 : now / 1000;
-  const f: Frame = { time, dt, p, W, H, u: H / 860, dpr: stage.dpr, focal: H / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), camera };
-  let k = 1;
-  let escalaPrev = 1;
-  if (enRelevo && prev) {
-    // The last act, at its last beat, in its own frame: where its camera was.
-    const pi = prev.inst!;
-    prev.grupo.visible = true;
-    prev.grupo.matrixAutoUpdate = false;
-    prev.grupo.matrix.identity();
-    prev.grupo.updateMatrixWorld(true);
-    pi.update({ ...f, p: prev.largo });
-    camA.pos.copy(camera.position);
-    camA.quat.copy(camera.quaternion);
-    camA.fov = camera.fov;
-    // Its world, placed in this act's: its `salida` on our `entrada`.
-    let mp = mapas.get(t);
-    if (!mp) {
-      mp = { m: mapa(pi.salida!, inst.entrada!).invert(), escala: inst.entrada!.escala / pi.salida!.escala };
-      mapas.set(t, mp);
-    }
-    prev.grupo.matrix.copy(mp.m);
-    prev.grupo.updateMatrixWorld(true);
-    camA.pos.applyMatrix4(mp.m);
-    escalaPrev = mp.escala;
-    k = smooth(clamp(p / RELEVO, 0, 1));
-  }
-  inst.update(f);
-  if (enRelevo && prev) {
-    // The camera: from where the last act left it to where this act wants it, turning round our
-    // entrada and moving through distance in log (worlds of very different sizes meet here).
-    const ancla = inst.entrada!.pos;
-    const v0 = relayCamera.v0.copy(camA.pos).sub(ancla);
-    const v1 = relayCamera.v1.copy(camera.position).sub(ancla);
-    const l0 = Math.max(v0.length(), 1e-9);
-    const l1 = Math.max(v1.length(), 1e-9);
-    const q = relayCamera.turn.setFromUnitVectors(relayCamera.n0.copy(v0).divideScalar(l0), relayCamera.n1.copy(v1).divideScalar(l1));
-    const dir = relayCamera.dir.copy(v0).divideScalar(l0).applyQuaternion(relayCamera.partial.identity().slerp(q, k));
-    camera.position.copy(ancla).addScaledVector(dir, Math.exp(Math.log(l0) + (Math.log(l1) - Math.log(l0)) * k));
-    // Orientation: the same turn as the position (so the anchor stays where it was on the screen),
-    // plus the roll that is left between the two views, spread over the relay.
-    const qB = relayCamera.qB.copy(camera.quaternion);
-    const twist = relayCamera.twist.copy(q).multiply(camA.quat).invert().multiply(qB);
-    camera.quaternion.copy(relayCamera.partial.identity().slerp(q, k).multiply(camA.quat).multiply(relayCamera.roll.identity().slerp(twist, k)));
-    camera.fov = camA.fov + (camera.fov - camA.fov) * k;
-    // The light: the last act's fades as this one's comes up (they add, so the sum holds).
-    const c = smooth(clamp((p - 0.05) / (RELEVO * 0.8), 0, 1));
-    fundir(prev.grupo, 1 - c, escalaPrev);
-    fundir(t.grupo, c);
-    const fa = prev.film!;
-    const fb = t.film!;
-    stage.bloom.strength = fa.strength + (fb.strength - fa.strength) * k;
-    stage.bloom.radius = fa.radius + (fb.radius - fa.radius) * k;
-    stage.bloom.threshold = fa.threshold + (fb.threshold - fa.threshold) * k;
-    stage.renderer.toneMappingExposure = fa.exposure + (fb.exposure - fa.exposure) * k;
-  } else {
-    fundir(t.grupo, 1);
-    if (t.film) {
-      stage.bloom.strength = t.film.strength;
-      stage.bloom.radius = t.film.radius;
-      stage.bloom.threshold = t.film.threshold;
-      if (!enRelevo && t.escena.id !== 'agujero') stage.renderer.toneMappingExposure = t.film.exposure;
-    }
-  }
-  if (!fixed && !calm.matches) {
-    mouse.x = damp(mouse.x, mouseTarget.x, 3, dt);
-    mouse.y = damp(mouse.y, mouseTarget.y, 3, dt);
-    camera.rotateY(-mouse.x * 0.025);
-    camera.rotateX(mouse.y * 0.018);
+/** One frame at journey beat `P`, ambient seconds `t`, step `dt`. `retrato`: only for the corridor. */
+function cuadro(P: number, t: number, dt: number, retrato = false) {
+  const { W, H } = escenario;
+  if (!retrato) vivir(P, t, dt);
+  VIVO.asp = camera.aspect;
+  fijos.uCamino.value = comoBits();
+  fijos.uElegidas.value = elegidasEn(P);
+  const { i, w } = donde(P);
+  const en = i > 0 && w < 1;
+  const A: Tramo = en ? TRAMOS[i - 1] : TRAMOS[i], B: Tramo | null = en ? TRAMOS[i] : (TRAMOS[i + 1] ?? null);
+  const bA = P - A.desde, bB = B ? P - B.desde : 0, k = en ? suave(w) : 0;
+  const par = (en ? pares[i] : (pares[i + 1] ?? pares[i]))!;
+  const ultimo = !en && !pares[i + 1];
+  for (const p of pares) if (p) p.pts.visible = p === par;
+
+  // ---- The camera, between the two.
+  const vA = vista(A, bA), vB = B && en ? vista(B, bB) : vA;
+  camera.position.copy(vA.pos).lerp(vB.pos, k);
+  const mira = vA.mira.clone().lerp(vB.mira, k);
+  let fov = mez(vA.fov, vB.fov, k);
+  // On a screen taller than wide the same things must still fit. (Not the corridor's last frame, or the sheet.)
+  const asp = camera.aspect, plano = A.id === 'fractal' || (B?.id === 'fractal' && en);
+  if (asp < 1.35 && !plano) fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * mez(Math.min(1.9, (1.35 / asp) ** 0.72), 1, ss(255, 263, P) * (1 - ss(272.6, 276, P)))));
+  camera.fov = fov;
+  camera.up.copy(vA.up).lerp(vB.up, k).normalize();
+  camera.lookAt(mira);
+  if (!fijo && !calma.matches && !plano && !retrato && nada(P) < 0.5) {
+    // The hand leans the whole view a little, round what it looks at.
+    const d = camera.position.distanceTo(mira) * 0.03 * mano.k * (1 - ss(261, 264, P) * (1 - ss(273, 275, P)));
+    camera.translateX(VIVO.mx * d); camera.translateY(VIVO.my * d * 0.6);
+    camera.lookAt(mira);
   }
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
-  f.focal = H / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  for (const s of FONDOS) {
-    s.seguir(camera);
-    s.u.uTime.value = f.time;
-    (s.u.uRes.value as THREE.Vector2).set(W, H);
-  }
-  stage.render(f.time);
 
-  // ---- The plate.
-  if (plate.width !== W || plate.height !== H) {
-    plate.width = W;
-    plate.height = H;
+  // ---- The swarm.
+  const u = enjambre.u;
+  u.uT.value = t;
+  u.uCam.value.copy(camera.position);
+  u.uFocal.value = H / 2 / Math.tan(THREE.MathUtils.degToRad(fov / 2));
+  u.uFoco.value = camera.position.distanceTo(mira);
+  u.uApertura.value = mez(vA.ap, vB.ap, k);
+  u.uMax.value = 0.06 * H;
+  u.uPx.value = Math.max(1, H / 1000);
+  const pu = par.u;
+  if (ultimo) { pu.uW.value = 1; pu.uGanaB.value = A.gana ?? 1; pu.uBB.value = bA; pu.uQB.value.set(...(A.q?.(bA) ?? [0, 0, 0, 0])); pu.uOB.value.set(...(A.origen ?? [0, 0, 0])); }
+  else {
+    pu.uW.value = en ? w : 0; pu.uGanaA.value = A.gana ?? 1; pu.uGanaB.value = B?.gana ?? 1;
+    pu.uBA.value = bA; pu.uQA.value.set(...(A.q?.(bA) ?? [0, 0, 0, 0])); pu.uOA.value.set(...(A.origen ?? [0, 0, 0]));
+    if (B) { pu.uBB.value = Math.max(bB, 0); pu.uQB.value.set(...(B.q?.(Math.max(bB, 0)) ?? [0, 0, 0, 0])); pu.uOB.value.set(...(B.origen ?? [0, 0, 0])); }
   }
+
+  // ---- The hole, the lights, the sky, you, the film.
+  const ag = agujeroEn(P);
+  hoyo.u.uDiskL.value = 0.42 * ag.disco;
+  hoyo.update({ camera, center: V(...ag.centro), normal: NORMAL, rs: 1, sky: cieloR, time: t, alpha: ag.alfa });
+  const ll: Luz[] = [];
+  const poner = (x: Tramo, b: number, f: number) => { const o = x.origen ?? [0, 0, 0]; for (const l of x.luces?.(b, t) ?? []) if (f > 0.001) ll.push({ ...l, p: [l.p[0] + o[0], l.p[1] + o[1], l.p[2] + o[2]], c: [l.c[0] * f, l.c[1] * f, l.c[2] * f] }); };
+  // (Whoever asked for less motion does not get the flash.)
+  const suaviza = calma.matches && P > 213 && P < 217 ? 0.3 : 1;
+  poner(A, bA, (1 - k) * suaviza); if (en && B) poner(B, bB, k * suaviza);
+  const tA = A.tu?.(bA, t), tB = en && B ? B.tu?.(bB, t) : tA, oA = A.origen ?? [0, 0, 0], oB = (en && B ? B.origen : A.origen) ?? [0, 0, 0];
+  const mundo: Mundo = { luz: [W / 2, H / 2], camino, mano: VIVO.mx, decide: DECIDE, reposo: marco.reposo, k: 1, calma: calma.matches };
+  if (tA || tB) {
+    const a = tA ? tA.map((x, j) => (j < 3 ? x + oA[j] : x)) : null, b = tB ? tB.map((x, j) => (j < 3 ? x + oB[j] : x)) : null;
+    const p = a && b ? a.map((x, j) => mez(x, b[j], k)) : a ? [a[0], a[1], a[2], a[3] * (1 - k)] : [b![0], b![1], b![2], b![3] * k];
+    const q = V(p[0], p[1], p[2]), d = q.distanceTo(camera.position);
+    if (p[3] > 0.01) ll.push({ p: [p[0], p[1], p[2]], r: 0.0050 * d * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 2.0, c: [TU[0] * 1.7 * p[3], TU[1] * 1.7 * p[3], TU[2] * 1.7 * p[3]] });
+    q.project(camera); mundo.luz = [(q.x * 0.5 + 0.5) * W, (0.5 - q.y * 0.5) * H]; tuLuz = [q.x * 0.5 + 0.5, 0.5 - q.y * 0.5];
+  }
+  luces.poner(ll, asp, H);
+  cielo.poner(en && B ? mezC(A.cielo, B.cielo, k) : A.cielo, camera, H, t);
+  const fA = A.film ?? FILM, fB = en && B ? (B.film ?? FILM) : fA;
+  escenario.bloom.strength = mez(fA[0], fB[0], k); escenario.bloom.radius = mez(fA[1], fB[1], k); escenario.bloom.threshold = mez(fA[2], fB[2], k); renderer.toneMappingExposure = mez(fA[3], fB[3], k);
+  escenario.acabado.uniforms.uGrain.value = 0.02 * (1 - nada(P));
+  escenario.render(t);
+
+  // ---- The words.
+  const uu = Math.min(H / 860, W / 400);
+  if (plate.width !== W || plate.height !== H) { plate.width = W; plate.height = H; limpia = true; }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.clearRect(0, 0, W, H);
-  const u = f.u;
-  // The dip between acts, and the title before the first.
-  const negro = FUNDIDO > 0 ? Math.max(1 - clamp((at - (t.inicio - FUNDIDO / 2)) / (FUNDIDO / 2), 0, 1), clamp((at - (t.inicio + t.largo)) / (FUNDIDO / 2), 0, 1)) : 0;
-  const portada = PORTADA > 0 ? 1 - clamp((at - PORTADA * 0.35) / (PORTADA * 0.6), 0, 1) : 0;
-  const tapa = Math.max(negro, t === tramos[0] ? portada : 0);
-  if (tapa > 0.001) {
-    g.fillStyle = `rgba(0,0,0,${tapa})`;
-    g.fillRect(0, 0, W, H);
-  }
-  if (portada > 0.01) {
-    g.save();
-    g.globalAlpha = portada;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = FONT.serif(118 * u);
-    g.fillStyle = ink(0.96);
-    g.fillText('Infinito', W / 2, H * 0.44);
-    g.font = FONT.italic(30 * u);
-    g.fillStyle = ink(0.75);
-    g.fillText('¿Qué hay más allá?', W / 2, H * 0.44 + 84 * u);
-    g.font = FONT.mono(11 * u);
-    g.letterSpacing = `${1.8 * u}px`;
-    g.fillStyle = VIOLETA;
-    g.fillText('HORIZONTES · 04', W / 2, H * 0.44 - 92 * u);
-    g.restore();
-    return;
-  }
-  const vis = 1 - negro;
-  g.save();
-  g.globalAlpha = vis;
-  inst.placa?.(g, f);
-  g.restore();
-  // (The brand, top left, is the frame's.) At the end the closing card is left alone; at rest the
-  // scale steps back with the buttons.
-  const c = inst.cuenta(p);
-  g.save();
-  g.globalAlpha = vis;
-  const kf = 1 - marco.final;
-  cuenta(g, u, H, c && { ...c, a: (c.a ?? 1) * kf }, inst.rotulo(p), kf);
-  g.restore();
-  if (c && inst.escalera !== false) escalera(g, u, W, H, c.h, (c.a ?? 1) * vis * (1 - marco.reposo) * (1 - marco.final));
+  if (!limpia) g.clearRect(0, 0, W, H);
+  limpia = false;
+  titulo(g, Math.min(uu, W / 480), W, H, P, lang);
+  dibujar(g, uu, W, H, P, lang, mundo);
+  if (retrato) return;
+  // ---- What is made of the page itself.
+  const pas = pasillo(P), mun = munecas(P);
+  if (pas.alfa > 0.002) pagina.pasillo(camera, pas.alfa, pas.origen, pas.z0, PASILLO.paso);
+  if (mun.hay) { pagina.pisos(plate, mun.piso, mun.celda); g.clearRect(0, 0, W, H); }
+  laminaK = damp(laminaK, laminaAbierta ? 1 : 0, 9, dt);
+  lamina(g, uu, W, H, LAMINAS.filter(([d]) => P >= d).at(-1)![1][lang], laminaK, lang);
+  if (params.has('beat')) { g.font = FONT.mono(12 * uu); g.fillStyle = ink(0.7); g.fillText(`beat ${P.toFixed(1)}`, 44 * uu, 96 * uu); }
 }
 
-let last = performance.now();
-/** Recording (tools/clip.mjs): the page stops drawing by itself; frames come only from `cuadro`. */
+/** Keeps the frame just drawn if it is one of the instants. */
+function guardarInstante(antes: number, P: number) {
+  if (laminaK > 0.02) return;
+  const i = INSTANTES.findIndex((b) => Math.abs(P - b) < 0.35 || (antes < b && P >= b && P - antes < 1.5));
+  if (i >= 0 && !pagina.hechas.has(i)) pagina.retratar(i, plate);
+}
+/** Whoever jumped over some of them sees what they would have been: one a frame, before they are needed. */
+function completar(t: number, todas = false) {
+  do {
+    const i = INSTANTES.findIndex((_, n) => !pagina.hechas.has(n));
+    if (i < 0) return;
+    // (With the two of you where you would have been in the mirror.)
+    const y = VIVO.yo.clone(), e = VIVO.el.clone(), { mx, my } = VIVO;
+    if (fijo) { t = 60; VIVO.mx = 0.2; VIVO.my = 0.1; } // (A capture: the same picture whenever it is taken.)
+    VIVO.yo.set(-1.3, 0.28, 0, 1); VIVO.el.set(1.3, INSTANTES[i] > SE_MUEVE ? -0.3 : 0.28, 0, 1);
+    cuadro(INSTANTES[i], t, 0, true); pagina.retratar(i, plate);
+    VIVO.yo.copy(y); VIVO.el.copy(e); VIVO.mx = mx; VIVO.my = my;
+  } while (todas);
+}
+
+// ---------------------------------------------------------------- keeping up
+
+/** If the machine cannot keep up, first the film gets smaller, then the swarm. */
+let lentos = 0, mediaMs = 16;
+function alcanza(dt: number) {
+  if (fijo || document.hidden || !compilado || dt > 0.09) return;
+  mediaMs = mez(mediaMs, dt * 1000, 0.05);
+  lentos = mediaMs > 21.5 ? lentos + 1 : Math.max(0, lentos - 2);
+  if (lentos < 50) return;
+  lentos = 0; mediaMs = 16;
+  if (escenario.dpr > 0.8) escenario.dpr = Math.max(0.75, escenario.dpr * 0.82);
+  else if (vivos > 170000) { vivos = Math.round(vivos * 0.65); ajustarGana(); }
+}
+
+/** What this piece leaves in the light you carry through the series: the ways you did not take. */
+let llevada = false;
+function llevar() {
+  if (llevada || fijo) return;
+  llevada = true;
+  try { localStorage.setItem('horizontes:luz', JSON.stringify({ ...JSON.parse(localStorage.getItem('horizontes:luz') ?? '{}'), infinito: camino.map((x) => 1 - x).join('') })); } catch {}
+}
+
+let antes = performance.now();
 let grabando = false;
-let medio: HTMLCanvasElement | undefined;
-function frame(now: number) {
+function bucle(now: number) {
   if (grabando) return;
-  const dt = Math.min((now - last) / 1000, 0.1);
-  last = now;
-  if (autoplay) {
-    const next = Math.min(TOTAL, target + dt * 0.45);
-    scrollTo(0, next * PX_PER_BEAT);
-    target = next;
-    if (next >= TOTAL) autoplay = false;
+  const dt = clamp((now - antes) / 1000, 0, 0.1);
+  antes = now;
+  if (auto && compilado) {
+    meta = Math.min(FIN, meta + dt * RITMO);
+    scrollTo(0, meta * PX);
+    if (meta >= FIN) auto = false;
   }
-  const antes = P;
-  P = frozen ?? damp(P, target, 4.2, dt);
-  if (sonido.on) sonido.update({ escena: escenaEn(P), ritmo: dt > 0 ? (P - antes) / dt : 0, salto: Math.abs(P - antes) > 2, tiempo: now / 1000 });
-  if (porCalentar.length) {
-    for (let k = 0; k < 3 && porCalentar.length; k++) step(now, dt, porCalentar.shift()!);
-    if (!porCalentar.length) calentarListo();
-  }
-  step(now, dt, P);
-  marco.update({ p: P / TOTAL, playing: autoplay, inicio: 1 - smooth(clamp((P - 0.05) / 0.55, 0, 1)), fin: P > TOTAL - 0.5 ? 1 : 0 });
-  requestAnimationFrame(frame);
+  const Pa = P;
+  P = quieta ?? damp(P, meta, 4.2, dt);
+  if (Math.abs(P - meta) < 0.0005) P = quieta ?? meta;
+  if (sonido.on) sonido.update({ escena: escenaEn(P), ritmo: dt > 0 ? (P - Pa) / dt : 0, salto: Math.abs(P - Pa) > 2, tiempo: now / 1000 });
+  if (compilado && P > 233 && P < 276) completar(60);
+  cuadro(P, now / 1000, dt);
+  if (compilado) guardarInstante(Pa, P);
+  alcanza(dt);
+  if (P > 404) llevar();
+  const n = nada(P);
+  document.body.classList.toggle('es-nada', n > 0.5);
+  marco.update({ p: P / FIN, playing: auto, cromo: Math.min(P < 200 ? ss(26, 28, P) : 1, 1 - n), inicio: compilado ? 1 - ss(0.1, 0.9, P) : 0, fin: ss(409.4, 411, P) });
+  requestAnimationFrame(bucle);
 }
-requestAnimationFrame(frame);
+requestAnimationFrame(bucle);
 
-// ---------------------------------------------------------------- captures (?debug)
+// ---------------------------------------------------------------- captures and tests (?debug)
 
-async function save(path: string, c: HTMLCanvasElement, q = 0.88) {
-  const blob = await new Promise<Blob>((res) => c.toBlob((b) => res(b!), 'image/jpeg', q));
-  await fetch(`/__guardar?f=${encodeURIComponent(path)}`, { method: 'POST', body: blob });
+async function guardar(ruta: string, c: HTMLCanvasElement, q = 0.88) {
+  const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/jpeg', q));
+  await fetch(`/__guardar?f=${encodeURIComponent(ruta)}`, { method: 'POST', body: blob });
 }
-function shot(b: number, warm = 40) {
-  const t0 = performance.now();
-  for (let k = 0; k < warm; k++) step(t0 + k * 16.7, 1 / 60, b);
-  const out = document.createElement('canvas');
-  out.width = stage.W;
-  out.height = stage.H;
-  const o = out.getContext('2d')!;
-  o.drawImage(canvas, 0, 0);
-  o.drawImage(plate, 0, 0);
-  return out;
+/** A still at beat b. */
+function foto(b: number, t = 40 + b, marcas = true) {
+  if (pasillo(b).alfa > 0) completar(60, true);
+  copiaba = true; if (b >= SE_QUIETA) vivir(SE_QUIETA + 0.01, 40 + SE_QUIETA, 0);
+  cuadro(b, t, 1 / 60);
+  const o = document.createElement('canvas');
+  o.width = escenario.W; o.height = escenario.H;
+  const x = o.getContext('2d')!;
+  x.drawImage(canvas, 0, 0);
+  if (marcas) x.drawImage(plate, 0, 0);
+  return o;
 }
+const espera = () => new Promise((r) => setTimeout(r, 0));
+let lienzo: HTMLCanvasElement | undefined;
 const api = {
-  grabar() {
-    grabando = true;
-  },
-  /** One frame of the film at beat b, ambient time `now` (ms), as a JPEG data URL (needs ?cap=WxH). */
-  cuadro(b: number, now: number, q = 0.95) {
-    step(now, 1 / 30, b);
-    return canvas.toDataURL('image/jpeg', q);
-  },
-  /** The same with motion blur: the film drawn at each beat `bs[k]`, time `ts[k]`, and averaged. */
-  cuadroMedio(bs: number[], ts: number[], q = 0.95) {
-    const out = (medio ??= document.createElement('canvas'));
-    if (out.width !== canvas.width || out.height !== canvas.height) {
-      out.width = canvas.width;
-      out.height = canvas.height;
+  listo: async () => { await listo; },
+  get total() { return FIN; },
+  get P() { return P; },
+  get estado() { return { dpr: escenario.dpr, vivos, ms: +mediaMs.toFixed(1), auto, camino: [...camino], hechas: pagina.hechas.size, yo: VIVO.yo.toArray(), el: VIVO.el.toArray() }; },
+  pxDe: (b: number) => b * PX,
+  tramos: () => TRAMOS.map((t) => [t.id, t.desde]),
+  decide: () => DECIDE,
+  grabar() { grabando = true; }, foto,
+  /** Where your light is on the last still, in shares of its width and height. */
+  tu: () => tuLuz,
+  sinEscena,
+  /** Tests: one frame (needs ?cap): the camera, the brightest pixel, the share of lit pixels, a 32×18 signature. */
+  sonda(b: number, t = 50) {
+    if (pasillo(b).alfa > 0) completar(60, true);
+    cuadro(b, t, 1 / 60);
+    const c = (lienzo ??= document.createElement('canvas'));
+    c.width = 320; c.height = 180;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
+    x.drawImage(canvas, 0, 0, 320, 180);
+    const d = x.getImageData(0, 0, 320, 180).data;
+    const firma = new Array<number>(32 * 18).fill(0);
+    let max = 0, con = 0, quema = 0;
+    for (let j = 0; j < 180; j++) for (let n = 0; n < 320; n++) {
+      const o = (j * 320 + n) * 4, v = d[o] + d[o + 1] + d[o + 2];
+      if (v > max) max = v; if (v > 45) con++; if (v > 690) quema++;
+      firma[Math.floor(j / 10) * 32 + Math.floor(n / 10)] += v;
     }
-    const o = out.getContext('2d')!;
-    bs.forEach((b, k) => {
-      step(ts[k], 1 / 30 / bs.length, b);
-      o.globalAlpha = 1 / (k + 1);
-      o.drawImage(canvas, 0, 0);
-    });
-    return out.toDataURL('image/jpeg', q);
+    return { pos: camera.position.toArray(), fov: camera.fov, max, luz: con / 57600, quema: quema / 57600, firma: firma.map((v) => Math.round(v / 100)) };
   },
-  /** Debug: one frame at beat b: the act, the camera, the frame's time (with the read back) and the film's mean brightness (0..765). */
-  sonda(b: number, now = 0) {
+  /** Tests: the mean cost of a frame at beat b (ms, waiting for the card). */
+  ritmo(b: number, n = 20) {
+    const gl = renderer.getContext(), px = new Uint8Array(4);
+    const fin = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    if (pasillo(b).alfa > 0) completar(60, true);
+    cuadro(b, 50, 1 / 60); fin();
     const t0 = performance.now();
-    step(now, 1 / 60, b);
-    const s = document.createElement('canvas');
-    s.width = 32;
-    s.height = 18;
-    const x = s.getContext('2d')!;
-    x.drawImage(canvas, 0, 0, 32, 18);
-    const d = x.getImageData(0, 0, 32, 18).data;
-    let l = 0;
-    for (let i = 0; i < d.length; i += 4) l += d[i] + d[i + 1] + d[i + 2];
-    const ms = performance.now() - t0;
-    const { t, p } = enTramo(b);
-    const c = stage.camera;
-    return { acto: t.escena.id, p: +p.toFixed(2), pos: c.position.toArray(), q: c.quaternion.toArray(), fov: c.fov, ms, lum: l / (32 * 18) };
+    for (let j = 0; j < n; j++) cuadro(b, 50 + j / 60, 1 / 60);
+    fin();
+    return (performance.now() - t0) / n;
   },
-  get total() {
-    return TOTAL;
+  momentos: () => ROTULOS.map(([d, , n]) => [d, n[0]]),
+  async sonar(desde = 0, hasta = FIN, nombre = 'viaje') {
+    const fps = 15, cuadros = [];
+    for (let b = desde, k = 0; b < hasta; b += RITMO / fps, k++) cuadros.push({ escena: escenaEn(b), ritmo: RITMO, salto: false, tiempo: k / fps });
+    const datos = await sonido.renderizar(cuadros, fps);
+    await fetch(`/__guardar?f=capturas/sonido/${nombre}.wav`, { method: 'POST', body: datos });
+    return { segundos: cuadros.length / fps };
   },
-  tramos: () => tramos.map((t) => [t.escena.id, t.estilo + 1, +t.inicio.toFixed(2), +t.largo.toFixed(2)]),
-  /** Every moment of the journey: [beat, act, name]. */
-  momentos: () => tramos.flatMap((t) => t.inst!.tl.momentos.map(([b, n]) => [+(t.inicio + b).toFixed(2), t.escena.id, n])),
-  /** The moments the sound's score has no scene for. */
-  sinEscena: () => api.momentos().map(([, a, n]) => `${a}:${n}`).filter((n) => !sonido.tiene(n)),
-  /** The sound of a stretch at autoplay's pace, rendered offline into capturas/sonido/<nombre>.wav. */
-  async sonar(desde = 0, hasta = TOTAL, nombre = 'viaje') {
-    const fps = 15;
-    const cuadros = [];
-    for (let b = desde, k = 0; b < hasta; b += 0.45 / fps, k++) cuadros.push({ escena: escenaEn(b), ritmo: 0.45, salto: false, tiempo: k / fps });
-    await fetch(`/__guardar?f=capturas/sonido/${nombre}.wav`, { method: 'POST', body: await sonido.renderizar(cuadros, fps) });
-    return { segundos: cuadros.length / fps, escenas: [...new Set(cuadros.map((c) => c.escena))].length };
+  /** Finds the gain of the stretch on at beats `bs` that leaves `meta` of the frame at its brightest. */
+  calibra(bs: number[], meta = 0.004) {
+    const i = donde(bs[0]).i, t = TRAMOS[i];
+    let a = Math.log(0.003), b = Math.log(6);
+    for (let n = 0; n < 9; n++) { const m = (a + b) / 2; t.gana = Math.exp(m); let q = 0; for (const x of bs) q = Math.max(q, api.sonda(x).quema); if (q > meta) b = m; else a = m; }
+    const x = Math.exp((a + b) / 2); t.gana = x; return [t.id, +x.toFixed(4)];
   },
-  async listo() {
-    await Promise.all(tramos.map((t) => t.inst?.listo));
-    await calentado;
-    await calentadoTodo;
-    await document.fonts.ready;
-  },
-  async hoja(path: string, beats: number[], cols = 5, tw = 384) {
-    await api.listo();
-    const th = Math.round((tw * stage.H) / stage.W);
-    const out = document.createElement('canvas');
-    out.width = cols * tw;
-    out.height = Math.ceil(beats.length / cols) * th;
+  async hoja(ruta: string, beats: number[], cols = 4, tw = 480, marcas = true) {
+    grabando = true;
+    await listo;
+    const th = Math.round((tw * escenario.H) / escenario.W), out = document.createElement('canvas');
+    out.width = cols * tw; out.height = Math.ceil(beats.length / cols) * th;
     const o = out.getContext('2d')!;
-    for (const [k, b] of beats.entries()) {
-      o.drawImage(shot(b), (k % cols) * tw, Math.floor(k / cols) * th, tw, th);
-      o.font = `500 ${Math.round(12 * (tw / 640))}px "Geist Mono Variable"`;
-      o.fillStyle = 'rgba(0,0,0,0.6)';
-      o.fillRect((k % cols) * tw + 6, Math.floor(k / cols) * th + 6, 54 * (tw / 384), 18 * (tw / 384));
-      o.fillStyle = '#ece7db';
-      o.fillText(b.toFixed(1), (k % cols) * tw + 10, Math.floor(k / cols) * th + 19 * (tw / 384));
+    o.imageSmoothingQuality = 'high';
+    for (const [n, b] of beats.entries()) {
+      const x = (n % cols) * tw, y = Math.floor(n / cols) * th;
+      o.drawImage(foto(b, 40 + b, marcas), x, y, tw, th);
+      o.font = `500 ${Math.round(tw / 32)}px "Geist Mono Variable"`; o.fillStyle = '#c9b4ff'; o.fillText(b.toFixed(1), x + 8, y + tw / 26);
+      await espera();
     }
-    await save(path, out);
+    await guardar(ruta, out);
     return [out.width, out.height];
   },
 };

@@ -4,7 +4,6 @@ import { dirname, join, normalize, sep } from 'node:path';
 
 /**
  * Dev only: the studies can save what they render (contact sheets, frames) into the project, so
- * captures land as files without a screenshot tool. POST /__guardar?f=docs/estudios/x.jpg with the
  * image bytes as the body. Paths stay inside docs/ and capturas/.
  */
 function guardar(): Plugin {
@@ -33,7 +32,6 @@ function guardar(): Plugin {
   };
 }
 
-// Infinito: the journey (index.html) and the phase-0 studies (estudios/). Port 5203.
 export default defineConfig({
   base: './',
   plugins: [guardar()],
@@ -42,8 +40,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: 'index.html',
-        estudios: 'estudios/index.html',
-        doble: 'estudios/doble.html',
       },
     },
   },

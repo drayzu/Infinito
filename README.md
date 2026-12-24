@@ -1,5 +1,5 @@
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/cover-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/cover-dark.webp"><source type="image/avif" srcset="media/cover-light.avif"><img src="media/cover-light.webp" width="100%" alt="Infinito — Beyond the last thing we could know. A point of light becomes the thread of your life, splits at every choice the universe does not make, and grows into a tree of all your lives."></picture>
+  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/cover-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/cover-dark.webp"><source type="image/avif" srcset="media/cover-light.avif"><img src="media/cover-light.webp" width="100%" alt="Infinito — Beyond the last thing we could know. One fall with no bottom: into a bubble, through its galaxies, into a black hole and the universe born inside it, down to the Earth and a single light on it; and inside that light, the bubbles again."></picture>
 </p>
 
 <p align="center">
@@ -7,11 +7,11 @@
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/laws-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/laws-dark.webp"><source type="image/avif" srcset="media/laws-light.avif"><img src="media/laws-light.webp" width="100%" alt="Other laws"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/lives-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/lives-dark.webp"><source type="image/avif" srcset="media/lives-light.avif"><img src="media/lives-light.webp" width="100%" alt="Looking back"></picture>
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/inside-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/inside-dark.webp"><source type="image/avif" srcset="media/inside-light.avif"><img src="media/inside-light.webp" width="100%" alt="A universe inside"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/laws-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/laws-dark.webp"><source type="image/avif" srcset="media/laws-light.avif"><img src="media/laws-light.webp" width="100%" alt="Other laws"></picture>
 </p>
 
 <p align="center">
@@ -19,11 +19,11 @@
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/copies-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/copies-dark.webp"><source type="image/avif" srcset="media/copies-light.avif"><img src="media/copies-light.webp" width="100%" alt="Copies of a world"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/page-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/page-dark.webp"><source type="image/avif" srcset="media/page-light.avif"><img src="media/page-light.webp" width="100%" alt="A world inside a world"></picture>
 </p>
 
 <p align="center">
-  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/mind-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/mind-dark.webp"><source type="image/avif" srcset="media/mind-light.avif"><img src="media/mind-light.webp" width="100%" alt="A mind from nothing"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" type="image/avif" srcset="media/mind-dark.avif"><source media="(prefers-color-scheme: dark)" srcset="media/mind-dark.webp"><source type="image/avif" srcset="media/mind-light.avif"><img src="media/mind-light.webp" width="100%" alt="A brain out of nothing"></picture>
 </p>
 
 <p align="center">
@@ -36,11 +36,11 @@
 <summary><sub>How it's made</sub></summary>
 <br>
 
-- The fourth piece of Horizontes (Espacio · Tiempo · Destino · Infinito): one scroll, about eight minutes, that asks how many of you there are and counts them in powers of ten, then in towers of powers (10<sup>10<sup>29</sup></sup>), then in infinities.
-- One voice in the second person and one protagonist, a point of teal light: you. Each act ends on the image the next one begins from, so the journey never cuts.
-- Everything is points: the Earth comes from the series' shared library of bodies (Solar System Scope, CC BY 4.0), and the branching lives, bubble universes, worlds of bits and the Mandelbrot set are points too. The black hole is ray traced.
-- Most of it is hypothesis, not observation, and the piece says so: Tegmark's double, Everett's many worlds, eternal inflation and the string landscape, universes born in black holes (Smolin, Popławski), the block universe, Bostrom's simulation argument, Boltzmann brains.
-- In Spanish for now. Keys: `A` autoplay, `S` sound (made in the browser, off at the start). The studies behind each act are in `estudios/`.
+- The fourth piece of Horizontes (Espacio · Tiempo · Destino · Infinito · Mente · Abismo · Vida): one scroll, about eleven and a half minutes. It takes away, one by one, the things you are sure of, until only one is left: that someone is looking.
+- One protagonist, a point of green light: you. It follows your hand, your double copies it, and at each fork you choose the branch. The corridor of instants is made of the frames you have already seen on this visit; they stay in the page's memory and are never sent anywhere.
+- One swarm of points takes every shape, so the journey never cuts: every world is inside a point of the one before. The black hole is traced ray by ray. The maps of the Earth are from Solar System Scope (CC BY 4.0).
+- Most of it is hypothesis, not observation, and the piece says so: Tegmark's double, Everett's many worlds, eternal inflation, universes born in black holes (Smolin, Popławski), the block universe, Bostrom's simulation argument, Boltzmann brains.
+- In Spanish and English (`L`). Keys: `A` autoplay, `I` the sheet of each act (what is known, who proposed the rest, what is a drawing), `S` sound (made in the browser, off at the start).
 - TypeScript, Three.js and Vite, no framework. `npm install`, `npm run dev`; pushing to `main` deploys to GitHub Pages.
 
 </details>

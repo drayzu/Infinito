@@ -31,7 +31,7 @@ Al final de cada acto va el **puente**: la última imagen se vuelve la primera d
    - **Se ve:** una pausa. Solo el punto.
 3. ***Lo demás***
    - **Voz:** «Lo demás lo damos por hecho: que eres uno solo, que tu vida es una, que el tiempo pasa, que todo esto es real. Vamos a ver qué queda.»
-   - **Se ve:** la cámara se aleja y el punto resulta estar en Santiago, en la Tierra de noche, entre las luces de las ciudades.
+   - **Se ve:** la cámara se aleja y el punto resulta estar en una ciudad, en la Tierra de noche, entre las luces de las ciudades.
    - **Título:** *Infinito · ¿Qué hay más allá?*
 
 ## I · ¿Eres único?
@@ -224,7 +224,7 @@ Al final de cada acto va el **puente**: la última imagen se vuelve la primera d
 
 ## Lo que cambia respecto de los estudios
 
-- **Apertura (nueva):** el punto en lo negro y luego Santiago de noche. Reemplaza a la burbuja de Destino como comienzo; la burbuja puede quedar como un eco en III.
+- **Apertura (nueva):** el punto en lo negro y luego una ciudad de noche. Reemplaza a la burbuja de Destino como comienzo; la burbuja puede quedar como un eco en III.
 - **Puentes (nuevos):**
   - el punto del doble se estira en el hilo de las ramas;
   - el árbol queda adentro de una burbuja;
