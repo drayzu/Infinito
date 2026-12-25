@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { clamp, damp, smoothstep as ss } from './engine/math';
 import { crearAgujero } from './engine/agujero';
 import { crearEscenario } from './motor/escenario';
+import { crearFluidez } from './motor/fluidez';
 import { crearEnjambre, type Par } from './motor/enjambre';
 import { crearCielo, crearLuces, type Cielo, type Luz } from './motor/luces';
 import { hornear } from './motor/horno';
@@ -270,22 +271,25 @@ function cuadro(P: number, t: number, dt: number, retrato = false) {
   const suaviza = calma.matches && P > 213 && P < 217 ? 0.3 : 1;
   poner(A, bA, (1 - k) * suaviza); if (en && B) poner(B, bB, k * suaviza);
   const tA = A.tu?.(bA, t), tB = en && B ? B.tu?.(bB, t) : tA, oA = A.origen ?? [0, 0, 0], oB = (en && B ? B.origen : A.origen) ?? [0, 0, 0];
-  const mundo: Mundo = { luz: [W / 2, H / 2], camino, mano: VIVO.mx, decide: DECIDE, reposo: marco.reposo, k: 1, calma: calma.matches };
+  const mundo: Mundo = { luz: [escenario.papelW / 2, escenario.papelH / 2], camino, mano: VIVO.mx, decide: DECIDE, reposo: marco.reposo, k: 1, calma: calma.matches };
   if (tA || tB) {
     const a = tA ? tA.map((x, j) => (j < 3 ? x + oA[j] : x)) : null, b = tB ? tB.map((x, j) => (j < 3 ? x + oB[j] : x)) : null;
     const p = a && b ? a.map((x, j) => mez(x, b[j], k)) : a ? [a[0], a[1], a[2], a[3] * (1 - k)] : [b![0], b![1], b![2], b![3] * k];
     const q = V(p[0], p[1], p[2]), d = q.distanceTo(camera.position);
     if (p[3] > 0.01) ll.push({ p: [p[0], p[1], p[2]], r: 0.0050 * d * Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 2.0, c: [TU[0] * 1.7 * p[3], TU[1] * 1.7 * p[3], TU[2] * 1.7 * p[3]] });
-    q.project(camera); mundo.luz = [(q.x * 0.5 + 0.5) * W, (0.5 - q.y * 0.5) * H]; tuLuz = [q.x * 0.5 + 0.5, 0.5 - q.y * 0.5];
+    q.project(camera); mundo.luz = [(q.x * 0.5 + 0.5) * escenario.papelW, (0.5 - q.y * 0.5) * escenario.papelH]; tuLuz = [q.x * 0.5 + 0.5, 0.5 - q.y * 0.5];
   }
   luces.poner(ll, asp, H);
   cielo.poner(en && B ? mezC(A.cielo, B.cielo, k) : A.cielo, camera, H, t);
   const fA = A.film ?? FILM, fB = en && B ? (B.film ?? FILM) : fA;
   escenario.bloom.strength = mez(fA[0], fB[0], k); escenario.bloom.radius = mez(fA[1], fB[1], k); escenario.bloom.threshold = mez(fA[2], fB[2], k); renderer.toneMappingExposure = mez(fA[3], fB[3], k);
   escenario.acabado.uniforms.uGrain.value = 0.02 * (1 - nada(P));
+  if (!fijo && compilado) fluidez.antes();
   escenario.render(t);
+  if (!fijo) fluidez.despues();
 
-  // ---- The words.
+  // ---- The words, on their own sheet: as sharp as the page, whatever the film is.
+  { const W = escenario.papelW, H = escenario.papelH;
   const uu = Math.min(H / 860, W / 400);
   if (plate.width !== W || plate.height !== H) { plate.width = W; plate.height = H; limpia = true; }
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -301,6 +305,7 @@ function cuadro(P: number, t: number, dt: number, retrato = false) {
   laminaK = damp(laminaK, laminaAbierta ? 1 : 0, 9, dt);
   lamina(g, uu, W, H, LAMINAS.filter(([d]) => P >= d).at(-1)![1][lang], laminaK, lang);
   if (params.has('beat')) { g.font = FONT.mono(12 * uu); g.fillStyle = ink(0.7); g.fillText(`beat ${P.toFixed(1)}`, 44 * uu, 96 * uu); }
+  }
 }
 
 /** Keeps the frame just drawn if it is one of the instants. */
@@ -325,17 +330,8 @@ function completar(t: number, todas = false) {
 
 // ---------------------------------------------------------------- keeping up
 
-/** If the machine cannot keep up, first the film gets smaller, then the swarm. */
-let lentos = 0, mediaMs = 16;
-function alcanza(dt: number) {
-  if (fijo || document.hidden || !compilado || dt > 0.09) return;
-  mediaMs = mez(mediaMs, dt * 1000, 0.05);
-  lentos = mediaMs > 21.5 ? lentos + 1 : Math.max(0, lentos - 2);
-  if (lentos < 50) return;
-  lentos = 0; mediaMs = 16;
-  if (escenario.dpr > 0.8) escenario.dpr = Math.max(0.75, escenario.dpr * 0.82);
-  else if (vivos > 170000) { vivos = Math.round(vivos * 0.65); ajustarGana(); }
-}
+/** If the machine cannot keep up, first the film gets less sharp, then the swarm smaller. */
+const fluidez = crearFluidez(escenario, (parte) => { vivos = Math.round(cuantos * parte); ajustarGana(); });
 
 /** What this piece leaves in the light you carry through the series: the ways you did not take. */
 let llevada = false;
@@ -365,7 +361,7 @@ function bucle(now: number) {
   if (compilado && P > 233 && P < 276) completar(60);
   cuadro(P, now / 1000, dt);
   if (compilado) guardarInstante(Pa, P);
-  alcanza(dt);
+  if (!fijo) fluidez.sigue(dt);
   if (P > 404) llevar();
   const n = nada(P);
   document.body.classList.toggle('es-nada', n > 0.5);
@@ -398,7 +394,7 @@ const api = {
   listo: async () => { await listo; },
   get total() { return FIN; },
   get P() { return P; },
-  get estado() { return { dpr: escenario.dpr, vivos, ms: +mediaMs.toFixed(1), auto, camino: [...camino], hechas: pagina.hechas.size, yo: VIVO.yo.toArray(), el: VIVO.el.toArray() }; },
+  get estado() { return { dpr: escenario.dpr, vivos, ...fluidez.estado, auto, camino: [...camino], hechas: pagina.hechas.size, yo: VIVO.yo.toArray(), el: VIVO.el.toArray() }; },
   pxDe: (b: number) => b * PX,
   tramos: () => TRAMOS.map((t) => [t.id, t.desde]),
   decide: () => DECIDE,
@@ -434,6 +430,11 @@ const api = {
     for (let j = 0; j < n; j++) cuadro(b, 50 + j / 60, 1 / 60);
     fin();
     return (performance.now() - t0) / n;
+  },
+  /** The same with a film less sharp, and with fewer points. */
+  costo(b: number, n = 4, nitidez = 1, parte = 1) {
+    const antes = [escenario.nitidez, vivos]; escenario.nitidez = nitidez; vivos = Math.round(cuantos * parte); ajustarGana();
+    const ms = api.ritmo(b, n); [escenario.nitidez, vivos] = antes; ajustarGana(); return ms;
   },
   momentos: () => ROTULOS.map(([d, , n]) => [d, n[0]]),
   async sonar(desde = 0, hasta = FIN, nombre = 'viaje') {
