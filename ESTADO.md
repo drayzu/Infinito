@@ -1,5 +1,12 @@
 # Infinito · estado
 
+## 25 y 26 de diciembre de 2026 (asistente; publicada el 26)
+
+- **26 de diciembre · la imagen no se toca** (Diego: «siempre y cuando no afecten en nada a lo visual»). Comparada cuadro a cuadro con la publicada, en computador y a tamaño de celular. Se quitaron la luz de espera y el fundido al abrir. La fluidez solo cede si la lentitud dura (menos de unos 46 cuadros por segundo, 50 cuadros seguidos) y nunca baja más que la publicada; a diferencia de ella, se recupera. Pasa todas las pruebas; máximo por cuadro en este PC, 9,4 ms. Se dibuja desde el principio, como la publicada: esperar a los programas la hacía aparecer más tarde.
+- El idioma elegido se recuerda de una obra a otra (`idiomaInicial` en `src/marco/marco.ts`).
+- **Fluidez** (`src/motor/fluidez.ts`): mide lo que tarda la tarjeta de video en cada cuadro y ajusta sola la nitidez de la película (hasta 0,75 píxeles por píxel de página) y, si no basta, la cantidad de puntos (hasta el 43 %, con más luz cada uno); vuelve a subir cuando sobra. No toca el lienzo de la página ni las letras. Antes se achicaba todo, para siempre, y cada cambio congelaba la página unos 200 ms.
+- **Ojo al medir:** Chrome usa la tarjeta integrada (AMD) aunque la RTX 2060 esté disponible. `GPU=fuerte node tools/pruebas.mjs ritmo` mide la RTX; sin eso, la integrada. Con la RTX: media 3,1 ms, máximo 7,4. En la integrada va a la velocidad de la pantalla.
+
 ## El remake (rama `remake`, 23 y 24 de diciembre de 2026)
 
 **Rehecha y probada; Diego la vio y le gustó. Falta su sí para publicar.** La publicada es `682a51a`. La idea y las reglas están en `GUION-remake.md`; el antes y el ahora, en `docs/remake/antes-y-ahora.jpg`.
